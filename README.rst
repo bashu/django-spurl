@@ -1,7 +1,7 @@
 Super URLs for Django
 =====================
 
-.. code:: raw
+.. code:: text
 
                .=.,
               ;c =\
@@ -433,8 +433,9 @@ Control whether the generated URL starts with ``http`` or ``https``. The
 value of this argument can be a boolean (``True`` or ``False``), if
 you're using a context variable. If you're using a literal argument
 here, it must be a quoted string. The strings ``"True"`` or ``"on"``
-(case-insensitive) will be converted to ``True``, any other string will
-be converted to ``False``. Example:
+(case-insensitive) will be converted to ``True``, and ``"False"`` or
+``"off"`` to ``False``. Any other value is treated as ``False`` and emits
+a ``SpurlWarning``; spurl 0.7.0 will raise an error for it instead. Example:
 
 .. code:: html+django
 

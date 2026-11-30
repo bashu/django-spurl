@@ -1,9 +1,12 @@
 Changes
 -------
 
-0.6.11 (unreleased)
+0.6.11 (2026-11-30)
 ~~~~~~~~~~~~~~~~~~~
 
+* Warn with ``SpurlWarning`` about unknown arguments and about ``secure``
+  values other than booleans and ``true``/``on``/``false``/``off``. Both are
+  still ignored or treated as false; spurl 0.7.0 will raise errors (#38).
 * Switch the build backend from setuptools to hatchling.
 * Move the package to a ``src`` layout and the tests out of the package.
 

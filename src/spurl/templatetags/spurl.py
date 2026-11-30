@@ -1,4 +1,5 @@
 import re
+import warnings
 
 from django.conf import settings
 from django.template import Library
@@ -19,6 +20,11 @@ from urlobject.query_string import QueryString
 register = Library()
 
 TRUE_RE = re.compile(r"^(true|on)$", flags=re.IGNORECASE)
+FALSE_RE = re.compile(r"^(false|off)$", flags=re.IGNORECASE)
+
+
+class SpurlWarning(FutureWarning):
+    """Warn about input that spurl ignores now and will reject in 0.7.0."""
 
 
 def convert_to_boolean(string_or_boolean):
@@ -74,6 +80,18 @@ class SpurlURLBuilder:
         self.url = self.url.with_auth(*auth.split(":", 1))
 
     def handle_secure(self, value):
+        is_valid = isinstance(value, bool) or (
+            isinstance(value, str) and bool(TRUE_RE.match(value) or FALSE_RE.match(value))
+        )
+
+        if not is_valid:
+            msg = (
+                f"Invalid spurl secure value {value!r} is treated as false. "
+                "Use True, False, 'true', 'on', 'false' or 'off'; "
+                "spurl 0.7.0 will raise an error."
+            )
+            warnings.warn(msg, SpurlWarning, stacklevel=2)
+
         is_secure = convert_to_boolean(value)
         scheme = "https" if is_secure else "http"
         self.url = self.url.with_scheme(scheme)
@@ -284,5 +302,13 @@ def spurl(parser, token):
         if not (name and value):
             msg = "Malformed arguments to spurl tag"
             raise TemplateSyntaxError(msg)
+
+        if not hasattr(SpurlURLBuilder, f"handle_{name}"):
+            msg = (
+                f"Unknown spurl argument {name!r} is ignored; "
+                "spurl 0.7.0 will raise TemplateSyntaxError."
+            )
+            warnings.warn(msg, SpurlWarning, stacklevel=2)
+
         args.append((name, parser.compile_filter(value)))
     return SpurlNode(args, parser.tags, parser.filters, asvar)
