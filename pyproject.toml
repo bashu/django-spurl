@@ -1,10 +1,10 @@
 [build-system]
-build-backend = "setuptools.build_meta"
-requires = [ "setuptools>=77" ]
+build-backend = "hatchling.build"
+requires = [ "hatch-fancy-pypi-readme>=24.1", "hatchling>=1.27" ]
 
 [project]
 name = "django-spurl"
-version = "0.6.10"
+version = "0.6.11"
 description = "A Django template library for manipulating URLs."
 license = "Unlicense"
 license-files = [ "UNLICENSE" ]
@@ -29,6 +29,8 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
+  "Topic :: Internet :: WWW/HTTP",
+  "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dynamic = [ "readme" ]
@@ -41,7 +43,7 @@ urls.homepage = "https://github.com/j4mie/django-spurl/"
 
 [dependency-groups]
 dev = [
-  "coverage==7.17.2",
+  "coverage==7.17.5",
   "django-stubs[compatible-mypy]==6.1.2",
   "django-upgrade==1.33.0",
   "mypy==2.4.1",
@@ -49,14 +51,14 @@ dev = [
   "pytest==9.2.0",
   "pytest-django==4.14.0",
   "pytest-sugar==1.1.1",
-  "ruff==0.17.4",
+  "ruff==0.17.6",
 ]
 
-[tool.setuptools]
-packages.find.include = [ "spurl*" ]
-packages.find.exclude = [ "spurl.tests*" ]
-dynamic.readme = { file = [ "README.rst", "CHANGES.rst" ], content-type = "text/x-rst" }
-zip-safe = false
+[tool.hatch]
+metadata.hooks.fancy-pypi-readme.content-type = "text/x-rst"
+metadata.hooks.fancy-pypi-readme.fragments = [ { path = "README.rst" }, { text = "\n" }, { path = "CHANGES.rst" } ]
+build.targets.wheel.packages = [ "src/spurl" ]
+build.targets.sdist.only-include = [ "src", "AUTHORS", "CHANGES.rst", "README.rst" ]
 
 # ==== ruff ====
 [tool.ruff]
@@ -135,7 +137,7 @@ keep_full_version = true
 # ==== mypy ====
 [tool.mypy]
 ignore_missing_imports = true
-python_version = "3.15"
+python_version = "3.11"
 check_untyped_defs = true
 warn_redundant_casts = true
 warn_unused_ignores = true
@@ -143,25 +145,15 @@ plugins = [
   "mypy_django_plugin.main",
 ]
 warn_unused_configs = true
-overrides = [
-  # Django migrations should not produce any errors:
-  { module = "*.migrations.*", ignore_errors = true },
-]
 
 [tool.django-stubs]
-django_settings_module = "spurl.tests.settings"
+django_settings_module = "tests.settings"
 
 # ==== pytest ====
 [tool.pytest]
-ini_options.minversion = "6.0"
-ini_options.python_files = [
-  "test_*.py",
-  "tests.py",
-]
-ini_options.addopts = [ "--ds=spurl.tests.settings", "--import-mode=importlib" ]
+ini_options.DJANGO_SETTINGS_MODULE = "tests.settings"
 
-# ==== Coverage ====
+# ==== coverage ====
 [tool.coverage]
 run.source = [ "spurl" ]
-run.omit = [ "*/migrations/*", "*/tests/*" ]
 run.relative_files = true

@@ -2,13 +2,13 @@ SECRET_KEY = "DUMMY_SECRET_KEY"  # noqa: S105
 
 # Application definition
 
-PROJECT_APPS = ["spurl.tests", "spurl"]
+PROJECT_APPS = ["tests", "spurl"]
 
 INSTALLED_APPS = [
     *PROJECT_APPS,
 ]
 
-ROOT_URLCONF = "spurl.tests.urls"
+ROOT_URLCONF = "tests.urls"
 
 TEMPLATES = [
     {
