@@ -1,6 +1,19 @@
 Changes
 -------
 
+0.7.0 (unreleased)
+~~~~~~~~~~~~~~~~~~
+
+* **Breaking:** an unknown argument, such as a misspelled ``add_qurey``,
+  raises ``TemplateSyntaxError``. Before, it was skipped with only a
+  ``SpurlWarning``, and the URL came out unchanged (#38).
+* **Breaking:** a ``secure`` value other than a boolean or
+  ``true``/``on``/``false``/``off`` (in any case) raises ``ValueError``.
+  Before, it meant ``http`` with only a ``SpurlWarning``. This includes
+  missing variables (#38).
+* ``SpurlWarning`` is no longer emitted. The class is kept, so warning
+  filters that name it keep working.
+
 0.6.11 (2026-11-30)
 ~~~~~~~~~~~~~~~~~~~
 

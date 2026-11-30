@@ -1,5 +1,4 @@
 import re
-import warnings
 
 from django.conf import settings
 from django.template import Library
@@ -24,7 +23,11 @@ FALSE_RE = re.compile(r"^(false|off)$", flags=re.IGNORECASE)
 
 
 class SpurlWarning(FutureWarning):
-    """Warn about input that spurl ignores now and will reject in 0.7.0."""
+    """Warned about input that 0.6.11 accepted and 0.7.0 rejects.
+
+    Spurl no longer emits it. The class stays so that warning filters
+    naming it keep working.
+    """
 
 
 def convert_to_boolean(string_or_boolean):
@@ -86,14 +89,12 @@ class SpurlURLBuilder:
 
         if not is_valid:
             msg = (
-                f"Invalid spurl secure value {value!r} is treated as false. "
-                "Use True, False, 'true', 'on', 'false' or 'off'; "
-                "spurl 0.7.0 will raise an error."
+                f"Invalid spurl secure value: {value!r}. "
+                "Use True, False, 'true', 'on', 'false' or 'off'."
             )
-            warnings.warn(msg, SpurlWarning, stacklevel=2)
+            raise ValueError(msg)
 
-        is_secure = convert_to_boolean(value)
-        scheme = "https" if is_secure else "http"
+        scheme = "https" if convert_to_boolean(value) else "http"
         self.url = self.url.with_scheme(scheme)
 
     def handle_query(self, value):
@@ -304,11 +305,8 @@ def spurl(parser, token):
             raise TemplateSyntaxError(msg)
 
         if not hasattr(SpurlURLBuilder, f"handle_{name}"):
-            msg = (
-                f"Unknown spurl argument {name!r} is ignored; "
-                "spurl 0.7.0 will raise TemplateSyntaxError."
-            )
-            warnings.warn(msg, SpurlWarning, stacklevel=2)
+            msg = f"Unknown spurl argument: {name!r}"
+            raise TemplateSyntaxError(msg)
 
         args.append((name, parser.compile_filter(value)))
     return SpurlNode(args, parser.tags, parser.filters, asvar)

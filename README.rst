@@ -434,8 +434,8 @@ value of this argument can be a boolean (``True`` or ``False``), if
 you're using a context variable. If you're using a literal argument
 here, it must be a quoted string. The strings ``"True"`` or ``"on"``
 (case-insensitive) will be converted to ``True``, and ``"False"`` or
-``"off"`` to ``False``. Any other value is treated as ``False`` and emits
-a ``SpurlWarning``; spurl 0.7.0 will raise an error for it instead. Example:
+``"off"`` to ``False``. Any other value, including a missing variable,
+raises ``ValueError``. Example:
 
 .. code:: html+django
 

@@ -1,12 +1,9 @@
-import warnings
-
 from django.template import Context
 from django.template import Template
 from django.template import TemplateSyntaxError
 
 import pytest
 
-from spurl.templatetags.spurl import SpurlWarning
 from spurl.templatetags.spurl import convert_to_boolean
 
 
@@ -95,25 +92,30 @@ def test_make_insecure_with_variable():
         ("""{% spurl base="https://www.google.com" secure=missing %}""", {}),
     ],
 )
-def test_invalid_secure_value_warns_and_means_insecure(template, data):
-    with pytest.warns(SpurlWarning, match="Invalid spurl secure value"):
-        rendered = render(template, data)
-    assert rendered == "http://www.google.com"
+def test_invalid_secure_value_raises(template, data):
+    with pytest.raises(ValueError, match="Invalid spurl secure value"):
+        render(template, data)
 
 
-@pytest.mark.parametrize("value", ['"True"', '"on"', '"OFF"', '"false"', "flag"])
-def test_valid_secure_value_does_not_warn(value):
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ('"True"', "https://www.google.com"),
+        ('"on"', "https://www.google.com"),
+        ('"OFF"', "http://www.google.com"),
+        ('"false"', "http://www.google.com"),
+        ("flag", "https://www.google.com"),
+    ],
+)
+def test_valid_secure_value(value, expected):
     template = f"""{{% spurl base="http://www.google.com" secure={value} %}}"""
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", SpurlWarning)
-        render(template, {"flag": True})
+    assert render(template, {"flag": True}) == expected
 
 
-def test_unknown_argument_warns_and_is_ignored():
+def test_unknown_argument_raises_at_compile_time():
     template = """{% spurl base="http://example.com/" add_qurey="a=1" %}"""
-    with pytest.warns(SpurlWarning, match="Unknown spurl argument 'add_qurey'"):
-        compiled = Template(template)
-    assert compiled.render(Context()) == "http://example.com/"
+    with pytest.raises(TemplateSyntaxError, match="Unknown spurl argument: 'add_qurey'"):
+        Template(template)
 
 
 def test_set_query_from_string():
