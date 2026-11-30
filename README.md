@@ -2,13 +2,13 @@
 
 [Full report](https://htmlpreview.github.io/?https://github.com/j4mie/django-spurl/blob/python-coverage-comment-action-data/htmlcov/index.html)
 
-| Name                               |    Stmts |     Miss |   Cover |   Missing |
-|----------------------------------- | -------: | -------: | ------: | --------: |
-| spurl/\_\_init\_\_.py              |        1 |        0 |    100% |           |
-| spurl/models.py                    |        0 |        0 |    100% |           |
-| spurl/templatetags/\_\_init\_\_.py |        0 |        0 |    100% |           |
-| spurl/templatetags/spurl.py        |      200 |        2 |     99% |   29, 213 |
-| **TOTAL**                          |  **201** |    **2** | **99%** |           |
+| Name                                   |    Stmts |     Miss |   Cover |   Missing |
+|--------------------------------------- | -------: | -------: | ------: | --------: |
+| src/spurl/\_\_init\_\_.py              |        1 |        0 |    100% |           |
+| src/spurl/models.py                    |        0 |        0 |    100% |           |
+| src/spurl/templatetags/\_\_init\_\_.py |        0 |        0 |    100% |           |
+| src/spurl/templatetags/spurl.py        |      200 |        2 |     99% |   29, 213 |
+| **TOTAL**                              |  **201** |    **2** | **99%** |           |
 
 
 ## Setup coverage badge
