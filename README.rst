@@ -509,6 +509,11 @@ syntax such as:
 
     {% spurl base="http://example.com" add_query="foo={{ bar }}" %}
 
+Only plain string literals written in the template itself are rendered
+this way. Values that come from template variables, or that pass through
+a filter, are used as they are, so user input passed to Spurl is never
+executed as a template.
+
 This works fine for variable and filters, but what if we want to use
 other template tags *inside* our Spurl tag? We can't nest ``{%`` and
 ``%}`` tokens inside each other, because Django's template parser would

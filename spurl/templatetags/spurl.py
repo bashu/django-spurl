@@ -37,6 +37,7 @@ class SpurlURLBuilder:
         self.filters = filters
         self.autoescape = self.context.autoescape
         self.url = URLObject()
+        self.render_embedded = False
 
     def build(self):
         for argument, value in self.args:
@@ -57,6 +58,10 @@ class SpurlURLBuilder:
         handler = getattr(self, handler_name, None)
 
         if handler is not None:
+            # Only a plain string literal written in the template may contain
+            # embedded template tags. Values from variables or filters can carry
+            # user input and must never be rendered as templates (issue #37).
+            self.render_embedded = isinstance(value.var, str) and not value.filters
             value = value.resolve(self.context)
             handler(value)
 
@@ -188,8 +193,10 @@ class SpurlURLBuilder:
 
     def prepare_value(self, value):
         """Prepare a value by unescaping embedded template tags
-        and rendering through Django's template system"""
-        if isinstance(value, str):
+        and rendering through Django's template system.
+
+        Only string literals written in the template are rendered."""
+        if isinstance(value, str) and self.render_embedded:
             value = self.render_template(self.unescape_tags(value))
         return value
 
