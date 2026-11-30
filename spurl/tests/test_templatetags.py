@@ -511,3 +511,44 @@ def test_auth_with_username_and_password():
     data = {"myurl": "https://www.google.com", "auth": "user:pass"}
     rendered = render(template, data)
     assert rendered == "https://user:pass@www.google.com"
+
+
+INJECTED = "x{{ secret }}{% for item in items %}{{ item }}{% endfor %}"
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        """{% spurl base=user_value %}""",
+        """{% spurl base="http://www.google.com/" path=user_value %}""",
+        """{% spurl base="http://www.google.com/" add_path=user_value %}""",
+        """{% spurl base="http://www.google.com/" host=user_value %}""",
+        """{% spurl base="http://www.google.com/" auth=user_value %}""",
+        """{% spurl base="http://www.google.com/" fragment=user_value %}""",
+        """{% spurl base="http://www.google.com/" query=user_value %}""",
+        """{% spurl base="http://www.google.com/" add_query=user_value %}""",
+        """{% spurl base="http://www.google.com/" set_query=user_value %}""",
+        """{% spurl base="http://www.google.com/?a=1" toggle_query=user_value %}""",
+        """{% spurl base="http://www.google.com/" query="q="|add:user_value %}""",
+    ],
+)
+def test_values_from_variables_are_not_rendered_as_templates(template):
+    data = {
+        "user_value": f"q={INJECTED},y",
+        "secret": "s3cr3t-token",
+        "items": ["leaked-item"],
+    }
+
+    rendered = render(template, data)
+
+    assert "s3cr3t-token" not in rendered
+    assert "leaked-item" not in rendered
+
+
+def test_remove_query_param_from_variable_is_not_rendered():
+    template = """{% spurl base="http://www.google.com/?a=1" remove_query_param=user_value %}"""
+    data = {"user_value": "{{ name }}", "name": "a"}
+
+    rendered = render(template, data)
+
+    assert rendered == "http://www.google.com/?a=1"

@@ -1,6 +1,16 @@
 Changes
 -------
 
+0.6.10 (2026-11-30)
+~~~~~~~~~~~~~~~~~~~
+
+* **Security:** values that come from template variables, or that pass
+  through a filter, are no longer rendered as templates. Before, a
+  user-controlled value passed to ``{% spurl %}`` could read any variable
+  in the template context and run template tags against it (#37). Embedded
+  template tags in string literals written in the template, such as
+  ``path="{\% url 'home' %\}"``, keep working.
+
 0.6.9 (2026-11-09)
 ~~~~~~~~~~~~~~~~~~
 
