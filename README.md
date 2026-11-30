@@ -7,8 +7,8 @@
 | spurl/\_\_init\_\_.py              |        1 |        0 |    100% |           |
 | spurl/models.py                    |        0 |        0 |    100% |           |
 | spurl/templatetags/\_\_init\_\_.py |        0 |        0 |    100% |           |
-| spurl/templatetags/spurl.py        |      198 |        2 |     99% |   29, 206 |
-| **TOTAL**                          |  **199** |    **2** | **99%** |           |
+| spurl/templatetags/spurl.py        |      200 |        2 |     99% |   29, 213 |
+| **TOTAL**                          |  **201** |    **2** | **99%** |           |
 
 
 ## Setup coverage badge
