@@ -5,6 +5,6 @@ current_version = 0.6.10
 search = version = "{current_version}"
 replace = version = "{new_version}"
 
-[bumpversion:file:spurl/__init__.py]
+[bumpversion:file:src/spurl/__init__.py]
 search = __version__ = "{current_version}"
 replace = __version__ = "{new_version}"

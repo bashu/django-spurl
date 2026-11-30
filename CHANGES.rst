@@ -1,6 +1,12 @@
 Changes
 -------
 
+0.6.11 (unreleased)
+~~~~~~~~~~~~~~~~~~~
+
+* Switch the build backend from setuptools to hatchling.
+* Move the package to a ``src`` layout and the tests out of the package.
+
 0.6.10 (2026-11-30)
 ~~~~~~~~~~~~~~~~~~~
 

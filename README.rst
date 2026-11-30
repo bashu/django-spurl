@@ -558,7 +558,7 @@ repository, then run the tests with `uv <https://docs.astral.sh/uv/>`__:
 
 .. code:: shell
 
-    uv run pytest
+    uv run -m pytest
 
 To run the full matrix of supported Python and Django versions, use
 `tox <https://tox.wiki>`__:
