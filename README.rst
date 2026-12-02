@@ -38,8 +38,8 @@ Super URLs for Django
 on top of Zachary Voase's excellent
 `urlobject <https://github.com/zacharyvoase/urlobject/>`__.
 
-Authored by `Jamie Matthews <http://www.j4mie.org/>`__, and some great
-`contributors <https://github.com/j4mie/django-spurl/contributors>`__.
+Maintained by `Basil Shubin <https://github.com/bashu/>`_, and some great
+`contributors <https://github.com/bashu/django-spurl/contributors>`_.
 
 Installation
 ------------
@@ -567,6 +567,11 @@ To run the full matrix of supported Python and Django versions, use
 .. code:: shell
 
     uvx --with tox-uv tox
+
+Credits
+-------
+
+`django-spurl <https://github.com/bashu/django-spurl/>`_ was originally started by `Jamie Matthews <http://www.j4mie.org/>`__ who has now unfortunately abandoned the project.
 
 (Un)license
 -----------
