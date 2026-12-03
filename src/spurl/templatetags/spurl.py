@@ -84,7 +84,8 @@ class SpurlURLBuilder:
 
     def handle_secure(self, value):
         is_valid = isinstance(value, bool) or (
-            isinstance(value, str) and bool(TRUE_RE.match(value) or FALSE_RE.match(value))
+            isinstance(value, str)
+            and bool(TRUE_RE.match(value) or FALSE_RE.match(value))
         )
 
         if not is_valid:
