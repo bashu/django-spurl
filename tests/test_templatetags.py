@@ -115,7 +115,8 @@ def test_valid_secure_value(value, expected):
 def test_unknown_argument_raises_at_compile_time():
     template = """{% spurl base="http://example.com/" add_qurey="a=1" %}"""
     with pytest.raises(
-        TemplateSyntaxError, match="Unknown spurl argument: 'add_qurey'"
+        TemplateSyntaxError,
+        match="Unknown spurl argument: 'add_qurey'",
     ):
         Template(template)
 
