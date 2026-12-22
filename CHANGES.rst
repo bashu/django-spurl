@@ -1,7 +1,7 @@
 Changes
 -------
 
-0.7.0 (unreleased)
+0.7.0 (2026-12-22)
 ~~~~~~~~~~~~~~~~~~
 
 * **Breaking:** an unknown argument, such as a misspelled ``add_qurey``,
