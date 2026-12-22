@@ -552,6 +552,40 @@ def test_disable_autoescaping_with_parameter():
     assert rendered == "http://www.google.com?a=b&c=d"
 
 
+@pytest.mark.parametrize(
+    ("value", "template_autoescape", "expected"),
+    [
+        ("flag_off", True, "/x?a=1&b=2"),
+        ('"OFF"', True, "/x?a=1&b=2"),
+        ("flag_on", False, "/x?a=1&amp;b=2"),
+        ('"true"', False, "/x?a=1&amp;b=2"),
+        ('"On"', False, "/x?a=1&amp;b=2"),
+    ],
+)
+def test_valid_autoescape_value_overrides_template(
+    value,
+    template_autoescape,
+    expected,
+):
+    template = f"""{{% spurl base="/x?a=1&b=2" autoescape={value} %}}"""
+    data = {"flag_on": True, "flag_off": False}
+
+    rendered = render(template, data, autoescape=template_autoescape)
+
+    assert rendered == expected
+
+
+@pytest.mark.parametrize("value", ["missing", '"yes"', '"1"', "number", "nothing"])
+def test_invalid_autoescape_value_raises(value):
+    template = f"""{{% spurl base="/x" autoescape={value} %}}"""
+
+    with pytest.raises(
+        ValueError,
+        match=r"Invalid spurl autoescape value: .* Use True, False, 'true', 'on', ",
+    ):
+        render(template, {"number": 1, "nothing": None}, autoescape=True)
+
+
 def test_url_as_template_variable():
     template = """{% spurl base="http://www.google.com" as foo %}The url is {{ foo }}"""
     rendered = render(template)
@@ -624,7 +658,7 @@ def test_values_from_variables_are_not_rendered_as_templates(template):
 
 
 def test_remove_query_param_from_variable_is_not_rendered():
-    template = """{% spurl base="http://www.google.com/?a=1" remove_query_param=user_value %}"""
+    template = """{% spurl base="http://www.google.com/?a=1" remove_query_param=user_value %}"""  # noqa: E501
     data = {"user_value": "{{ name }}", "name": "a"}
 
     rendered = render(template, data)

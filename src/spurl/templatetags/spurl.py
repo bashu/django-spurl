@@ -38,6 +38,27 @@ def convert_to_boolean(string_or_boolean):
     return None
 
 
+def parse_boolean_argument(argument: str, value: object) -> bool:
+    """Return the boolean value of a tag argument.
+
+    Raise ValueError for anything but booleans and the strings "true", "on",
+    "false" and "off" in any case. A missing template variable arrives here
+    as an empty string, so it is rejected too.
+    """
+    is_valid = isinstance(value, bool) or (
+        isinstance(value, str) and bool(TRUE_RE.match(value) or FALSE_RE.match(value))
+    )
+
+    if not is_valid:
+        msg = (
+            f"Invalid spurl {argument} value: {value!r}. "
+            "Use True, False, 'true', 'on', 'false' or 'off'."
+        )
+        raise ValueError(msg)
+
+    return bool(convert_to_boolean(value))
+
+
 class SpurlURLBuilder:
     def __init__(self, args, context, tags, filters):
         self.args = args
@@ -83,19 +104,7 @@ class SpurlURLBuilder:
         self.url = self.url.with_auth(*auth.split(":", 1))
 
     def handle_secure(self, value):
-        is_valid = isinstance(value, bool) or (
-            isinstance(value, str)
-            and bool(TRUE_RE.match(value) or FALSE_RE.match(value))
-        )
-
-        if not is_valid:
-            msg = (
-                f"Invalid spurl secure value: {value!r}. "
-                "Use True, False, 'true', 'on', 'false' or 'off'."
-            )
-            raise ValueError(msg)
-
-        scheme = "https" if convert_to_boolean(value) else "http"
+        scheme = "https" if parse_boolean_argument("secure", value) else "http"
         self.url = self.url.with_scheme(scheme)
 
     def handle_query(self, value):
@@ -209,7 +218,7 @@ class SpurlURLBuilder:
         self.url = self.url.with_port(url.port)
 
     def handle_autoescape(self, value):
-        self.autoescape = convert_to_boolean(value)
+        self.autoescape = parse_boolean_argument("autoescape", value)
 
     def set_sensible_defaults(self):
         if self.url.hostname and not self.url.scheme:

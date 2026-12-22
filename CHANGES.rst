@@ -11,6 +11,12 @@ Changes
   ``true``/``on``/``false``/``off`` (in any case) raises ``ValueError``.
   Before, it meant ``http`` with only a ``SpurlWarning``. This includes
   missing variables (#38).
+* **Breaking, security:** an ``autoescape`` value other than a boolean or
+  ``true``/``on``/``false``/``off`` (in any case) raises ``ValueError``.
+  Before, any other value, including a missing variable, ``1`` or ``"yes"``,
+  silently turned HTML escaping off. If the URL contained user input, this
+  allowed cross-site scripting (XSS). To turn escaping off on purpose, pass
+  ``False`` or ``"False"``.
 * ``SpurlWarning`` is no longer emitted. The class is kept, so warning
   filters that name it keep working.
 * Fix ``TypeError`` in ``query``, ``add_query``, ``add_query_from``,

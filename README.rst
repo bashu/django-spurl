@@ -453,8 +453,9 @@ template system. For example, an ``&`` character in a URL will be
 rendered as ``&amp;``. You can override this behaviour by passing an
 ``autoescape`` argument, which must be either a boolean (if passed from
 a template variable) or a string. The strings ``"True"`` or ``"on"``
-(case-insensitive) will be converted to ``True``, any other string will
-be converted to ``False``.
+(case-insensitive) will be converted to ``True``, and ``"False"`` or
+``"off"`` to ``False``. Any other value, including a missing variable,
+raises ``ValueError``.
 
 Added bonus: ``_from`` parameters
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
