@@ -7,8 +7,8 @@
 | src/spurl/\_\_init\_\_.py              |        1 |        0 |    100% |           |
 | src/spurl/models.py                    |        0 |        0 |    100% |           |
 | src/spurl/templatetags/\_\_init\_\_.py |        0 |        0 |    100% |           |
-| src/spurl/templatetags/spurl.py        |      218 |        2 |     99% |   38, 266 |
-| **TOTAL**                              |  **219** |    **2** | **99%** |           |
+| src/spurl/templatetags/spurl.py        |      225 |        2 |     99% |   38, 278 |
+| **TOTAL**                              |  **226** |    **2** | **99%** |           |
 
 
 ## Setup coverage badge
