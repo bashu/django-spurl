@@ -1,3 +1,4 @@
+from django.http import QueryDict
 from django.template import Context
 from django.template import Template
 from django.template import TemplateSyntaxError
@@ -315,6 +316,45 @@ def test_set_query_from():
     assert "bla=bla" in rendered
     assert "foo=bar" in rendered
     assert "bar=foo" in rendered
+
+
+@pytest.mark.parametrize(
+    ("argument", "value", "expected"),
+    [
+        ("query", {"self": "1"}, "/x?self=1"),
+        ("add_query", {"self": "1"}, "/x?a=0&self=1"),
+        ("add_query", "self=1", "/x?a=0&self=1"),
+        ("add_query_from", "/y?self=1", "/x?a=0&self=1"),
+        ("set_query", {"self": "1"}, "/x?a=0&self=1"),
+        ("set_query", "self=1", "/x?a=0&self=1"),
+        ("set_query_from", "/y?self=1", "/x?a=0&self=1"),
+        ("query", {1: "x"}, "/x?1=x"),
+        ("add_query", {1: "x"}, "/x?a=0&1=x"),
+        ("set_query", {1: "x"}, "/x?a=0&1=x"),
+    ],
+)
+def test_any_query_parameter_name_is_accepted(argument, value, expected):
+    template = f"""{{% spurl base="/x?a=0" {argument}=value %}}"""
+
+    rendered = render(template, {"value": value})
+
+    assert rendered == expected
+
+
+@pytest.mark.parametrize(
+    ("argument", "expected"),
+    [
+        ("query", "/x?a=1&a=2&b=3"),
+        ("add_query", "/x?a=0&a=1&a=2&b=3"),
+        ("set_query", "/x?a=1&a=2&b=3"),
+    ],
+)
+def test_repeated_request_parameters_are_preserved(argument, expected):
+    template = f"""{{% spurl base="/x?a=0" {argument}=value %}}"""
+
+    rendered = render(template, {"value": QueryDict("a=1&a=2&b=3")})
+
+    assert rendered == expected
 
 
 def test_none_values_are_removed_when_adding_query():

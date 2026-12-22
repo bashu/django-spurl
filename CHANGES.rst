@@ -13,6 +13,11 @@ Changes
   missing variables (#38).
 * ``SpurlWarning`` is no longer emitted. The class is kept, so warning
   filters that name it keep working.
+* Fix ``TypeError`` in ``query``, ``add_query``, ``add_query_from``,
+  ``set_query`` and ``set_query_from`` when a parameter is named ``self``.
+  A visitor could trigger it by adding ``?self=1`` to the address of a page
+  that passes the request URL to the tag. Dictionaries with integer keys now
+  work too.
 
 0.6.11 (2026-11-30)
 ~~~~~~~~~~~~~~~~~~~

@@ -101,7 +101,9 @@ class SpurlURLBuilder:
     def handle_query(self, value):
         query = self.prepare_value(value)
         if isinstance(query, dict):
-            query = QueryString().set_params(**query)
+            # Pass a plain copy: urlobject reads a positional QueryDict through
+            # items(), which drops all but the last value of each parameter.
+            query = QueryString().set_params({**query})
         self.url = self.url.with_query(QueryString(query))
 
     def handle_query_from(self, value):
@@ -112,21 +114,23 @@ class SpurlURLBuilder:
         query_to_add = self.prepare_value(value)
         if isinstance(query_to_add, str):
             query_to_add = QueryString(query_to_add).dict
-        self.url = self.url.add_query_params(**query_to_add)
+        # A plain copy keeps repeated QueryDict values, see handle_query.
+        self.url = self.url.add_query_params({**query_to_add})
 
     def handle_add_query_from(self, value):
         url = URLObject(value)
-        self.url = self.url.add_query_params(**url.query.dict)
+        self.url = self.url.add_query_params(url.query.dict)
 
     def handle_set_query(self, value):
         query_to_set = self.prepare_value(value)
         if isinstance(query_to_set, str):
             query_to_set = QueryString(query_to_set).dict
-        self.url = self.url.set_query_params(**query_to_set)
+        # A plain copy keeps repeated QueryDict values, see handle_query.
+        self.url = self.url.set_query_params({**query_to_set})
 
     def handle_set_query_from(self, value):
         url = URLObject(value)
-        self.url = self.url.set_query_params(**url.query.dict)
+        self.url = self.url.set_query_params(url.query.dict)
 
     def handle_remove_query_param(self, value):
         query_to_remove = self.prepare_value(value)
