@@ -31,14 +31,14 @@ Super URLs for Django
 .. image:: https://img.shields.io/pypi/djversions/django-spurl.svg
     :target: https://pypi.python.org/pypi/django-spurl/
 
-.. image:: https://github.com/j4mie/django-spurl/actions/workflows/test.yml/badge.svg
-    :target: https://github.com/j4mie/django-spurl/actions/workflows/test.yml
+.. image:: https://github.com/bashu/django-spurl/actions/workflows/test.yml/badge.svg
+    :target: https://github.com/bashu/django-spurl/actions/workflows/test.yml
 
 **Spurl** is a Django template library for manipulating URLs. It's built
 on top of Zachary Voase's excellent
 `urlobject <https://github.com/zacharyvoase/urlobject/>`__.
 
-Maintained by `Basil Shubin <https://github.com/bashu/>`_, and some great
+Maintained by `Basil Shubin <https://github.com/bashu/>`_ (who is available for freelance/contract work), and some great
 `contributors <https://github.com/bashu/django-spurl/contributors>`_.
 
 Installation
