@@ -163,6 +163,17 @@ Available arguments
 
 Below is a full list of arguments that Spurl understands.
 
+Arguments are applied from left to right, and each one works on the
+result of the previous ones. So put ``base`` first, because it replaces
+the whole URL, and ``query`` before ``add_query``. If the URL has no host
+yet, put ``host`` before ``port`` and ``auth``:
+
+.. code:: html+django
+
+    {% spurl host="example.com" port="8080" path="/some/path/" %}
+
+This will return ``http://example.com:8080/some/path/``
+
 base
 ^^^^
 
@@ -203,6 +214,9 @@ Set the host component of the URL. Example:
 
 This will return ``http://google.com/some/path/``
 
+If the URL has a port, it is kept. To change it, use the separate
+``port`` argument: ``host="google.com" port="8080"``.
+
 See also: ``host_from``, below.
 
 auth
@@ -242,6 +256,10 @@ Append a path component to the existing path. You can add multiple
 
 This will return ``http://cdn.example.com/javascript/lib/jquery.js``
 (assuming ``STATIC_URL`` is set to ``http://cdn.example.com``)
+
+Don't start the value with a slash: ``add_path="/lib"`` replaces the
+existing path. Write special characters as they are, because Spurl
+encodes them for you: ``add_path="my file"`` adds ``my%20file``.
 
 See also: ``add_path_from``, below.
 
@@ -502,7 +520,7 @@ Example:
 
 .. code:: html+django
 
-    {% spurl base="http://example.com/foo/bar/?foo=bar path_from="http://another.com/something/?bar=foo" %}
+    {% spurl base="http://example.com/foo/bar/?foo=bar" path_from="http://another.com/something/?bar=foo" %}
 
 This will return ``http://example.com/something/?foo=bar``
 
@@ -517,12 +535,23 @@ generated URL into the template's context for later use. Example:
     {% spurl base="http://example.com" secure="True" as secure_url %}
     <p>The secure version of the url is {{ secure_url }}</p>
 
+The saved URL is already escaped for HTML. If you want to pass it to
+another ``{% spurl %}`` tag, turn escaping off in the first one, or ``&``
+will be escaped twice:
+
+.. code:: html+django
+
+    {% spurl base="/list/?a=1&b=2" autoescape="False" as list_url %}
+    <a href="{% spurl base=list_url add_query="c=3" %}">Next</a>
+
+``{{ list_url }}`` is still safe to use in the template: Django escapes
+it like any other variable.
+
 Embedding template tags
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 As mentioned above, Spurl uses Django's template system to individually
-parse any arguments which can be passed strings. This allows the use of
-syntax such as:
+parse most string arguments. This allows the use of syntax such as:
 
 .. code:: html+django
 
@@ -532,6 +561,10 @@ Only plain string literals written in the template itself are rendered
 this way. Values that come from template variables, or that pass through
 a filter, are used as they are, so user input passed to Spurl is never
 executed as a template.
+
+The arguments ``scheme``, ``secure``, ``port``, ``autoescape`` and all
+``_from`` arguments are never rendered this way. Pass them a variable
+directly, without quotes: ``scheme=my_scheme``.
 
 This works fine for variable and filters, but what if we want to use
 other template tags *inside* our Spurl tag? We can't nest ``{%`` and
@@ -562,6 +595,27 @@ prefer to use:
 
     {% url "home" as my_url %}
     {% spurl base=my_url %}
+
+Using values from your users
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Spurl escapes the URL for HTML, but there are two things it can't do for
+you.
+
+**Encode values inside a string.** If ``name`` is ``x&admin=1``, then
+``set_query="q={{ name }}"`` adds a second parameter, ``admin``. Use the
+``urlencode`` filter, or pass a dictionary, which is always encoded:
+
+.. code:: html+django
+
+    {% spurl base="/search/" set_query="q={{ name|urlencode:'' }}" %}
+
+This will return ``/search/?q=x%26admin%3D1``
+
+**Decide which URLs to trust.** A URL such as ``javascript:alert(1)`` is
+returned unchanged, and a link to it runs the script when clicked. Check
+URLs that come from your users in your view, for example with Django's
+``url_has_allowed_host_and_scheme()``.
 
 Development
 -----------
