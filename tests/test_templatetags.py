@@ -1,12 +1,12 @@
-import warnings
-
+from django.http import QueryDict
 from django.template import Context
+from django.template import Engine
 from django.template import Template
+from django.template import TemplateDoesNotExist
 from django.template import TemplateSyntaxError
 
 import pytest
 
-from spurl.templatetags.spurl import SpurlWarning
 from spurl.templatetags.spurl import convert_to_boolean
 
 
@@ -93,27 +93,37 @@ def test_make_insecure_with_variable():
         ("""{% spurl base="https://www.google.com" secure="1" %}""", {}),
         ("""{% spurl base="https://www.google.com" secure=flag %}""", {"flag": 1}),
         ("""{% spurl base="https://www.google.com" secure=missing %}""", {}),
+        ("""{% spurl base="https://www.google.com" secure=flag %}""", {"flag": None}),
     ],
 )
-def test_invalid_secure_value_warns_and_means_insecure(template, data):
-    with pytest.warns(SpurlWarning, match="Invalid spurl secure value"):
-        rendered = render(template, data)
-    assert rendered == "http://www.google.com"
+def test_invalid_secure_value_raises(template, data):
+    with pytest.raises(ValueError, match="Invalid spurl secure value"):
+        render(template, data)
 
 
-@pytest.mark.parametrize("value", ['"True"', '"on"', '"OFF"', '"false"', "flag"])
-def test_valid_secure_value_does_not_warn(value):
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ('"True"', "https://www.google.com"),
+        ('"on"', "https://www.google.com"),
+        ('"OFF"', "http://www.google.com"),
+        ('"false"', "http://www.google.com"),
+        ("flag", "https://www.google.com"),
+    ],
+)
+def test_valid_secure_value(value, expected):
     template = f"""{{% spurl base="http://www.google.com" secure={value} %}}"""
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", SpurlWarning)
-        render(template, {"flag": True})
+    assert render(template, {"flag": True}) == expected
 
 
-def test_unknown_argument_warns_and_is_ignored():
-    template = """{% spurl base="http://example.com/" add_qurey="a=1" %}"""
-    with pytest.warns(SpurlWarning, match="Unknown spurl argument 'add_qurey'"):
-        compiled = Template(template)
-    assert compiled.render(Context()) == "http://example.com/"
+@pytest.mark.parametrize("argument", ["add_qurey", "argument"])
+def test_unknown_argument_raises_at_compile_time(argument):
+    template = f"""{{% spurl base="http://example.com/" {argument}="a=1" %}}"""
+    with pytest.raises(
+        TemplateSyntaxError,
+        match=f"Unknown spurl argument: '{argument}'",
+    ):
+        Template(template)
 
 
 def test_set_query_from_string():
@@ -312,6 +322,96 @@ def test_set_query_from():
     assert "bar=foo" in rendered
 
 
+@pytest.mark.parametrize(
+    ("argument", "value", "expected"),
+    [
+        ("query", {"self": "1"}, "/x?self=1"),
+        ("add_query", {"self": "1"}, "/x?a=0&self=1"),
+        ("add_query", "self=1", "/x?a=0&self=1"),
+        ("add_query_from", "/y?self=1", "/x?a=0&self=1"),
+        ("set_query", {"self": "1"}, "/x?a=0&self=1"),
+        ("set_query", "self=1", "/x?a=0&self=1"),
+        ("set_query_from", "/y?self=1", "/x?a=0&self=1"),
+        ("query", {1: "x"}, "/x?1=x"),
+        ("add_query", {1: "x"}, "/x?a=0&1=x"),
+        ("set_query", {1: "x"}, "/x?a=0&1=x"),
+    ],
+)
+def test_any_query_parameter_name_is_accepted(argument, value, expected):
+    template = f"""{{% spurl base="/x?a=0" {argument}=value %}}"""
+
+    rendered = render(template, {"value": value})
+
+    assert rendered == expected
+
+
+@pytest.mark.parametrize(
+    ("argument", "expected"),
+    [
+        ("query", "/x?a=1&a=2&b=3"),
+        ("add_query", "/x?a=0&a=1&a=2&b=3"),
+        ("set_query", "/x?a=1&a=2&b=3"),
+    ],
+)
+def test_repeated_request_parameters_are_preserved(argument, expected):
+    template = f"""{{% spurl base="/x?a=0" {argument}=value %}}"""
+
+    rendered = render(template, {"value": QueryDict("a=1&a=2&b=3")})
+
+    assert rendered == expected
+
+
+@pytest.mark.parametrize(
+    ("argument", "value", "expected"),
+    [
+        ("add_query", "a=2&b=3&a=4", "/x?a=1&c=0&a=2&b=3&a=4"),
+        ("add_query_from", "/y?a=2&b=3&a=4", "/x?a=1&c=0&a=2&b=3&a=4"),
+        ("set_query", "a=2&b=3&a=4", "/x?c=0&a=2&b=3&a=4"),
+        ("set_query_from", "/y?a=2&b=3&a=4", "/x?c=0&a=2&b=3&a=4"),
+    ],
+)
+def test_repeated_parameters_are_preserved(argument, value, expected):
+    template = f"""{{% spurl base="/x?a=1&c=0" {argument}=value %}}"""
+
+    rendered = render(template, {"value": value})
+
+    assert rendered == expected
+
+
+@pytest.mark.parametrize(
+    ("argument", "value"),
+    [
+        ("add_query", "flag"),
+        ("add_query_from", "/y?flag"),
+        ("set_query", "flag"),
+        ("set_query_from", "/y?flag"),
+    ],
+)
+def test_parameter_without_value_is_accepted(argument, value):
+    template = f"""{{% spurl base="/x?a=0" {argument}=value %}}"""
+
+    rendered = render(template, {"value": value})
+
+    assert rendered == "/x?a=0&flag"
+
+
+@pytest.mark.parametrize(
+    ("argument", "value"),
+    [
+        ("add_query", ""),
+        ("add_query_from", "/y"),
+        ("set_query", ""),
+        ("set_query_from", "/y"),
+    ],
+)
+def test_empty_input_leaves_query_unchanged(argument, value):
+    template = f"""{{% spurl base="/x?a=1;b=x/y" {argument}=value %}}"""
+
+    rendered = render(template, {"value": value})
+
+    assert rendered == "/x?a=1;b=x/y"
+
+
 def test_none_values_are_removed_when_adding_query():
     template = """{% spurl base="http://www.google.com/?foo=bar" add_query="bar={{ nonevar|default_if_none:'' }}" %}"""  # noqa: E501
     data = {"nonevar": None}
@@ -507,6 +607,40 @@ def test_disable_autoescaping_with_parameter():
     assert rendered == "http://www.google.com?a=b&c=d"
 
 
+@pytest.mark.parametrize(
+    ("value", "template_autoescape", "expected"),
+    [
+        ("flag_off", True, "/x?a=1&b=2"),
+        ('"OFF"', True, "/x?a=1&b=2"),
+        ("flag_on", False, "/x?a=1&amp;b=2"),
+        ('"true"', False, "/x?a=1&amp;b=2"),
+        ('"On"', False, "/x?a=1&amp;b=2"),
+    ],
+)
+def test_valid_autoescape_value_overrides_template(
+    value,
+    template_autoescape,
+    expected,
+):
+    template = f"""{{% spurl base="/x?a=1&b=2" autoescape={value} %}}"""
+    data = {"flag_on": True, "flag_off": False}
+
+    rendered = render(template, data, autoescape=template_autoescape)
+
+    assert rendered == expected
+
+
+@pytest.mark.parametrize("value", ["missing", '"yes"', '"1"', "number", "nothing"])
+def test_invalid_autoescape_value_raises(value):
+    template = f"""{{% spurl base="/x" autoescape={value} %}}"""
+
+    with pytest.raises(
+        ValueError,
+        match=r"Invalid spurl autoescape value: .* Use True, False, 'true', 'on', ",
+    ):
+        render(template, {"number": 1, "nothing": None}, autoescape=True)
+
+
 def test_url_as_template_variable():
     template = """{% spurl base="http://www.google.com" as foo %}The url is {{ foo }}"""
     rendered = render(template)
@@ -537,6 +671,85 @@ def test_xzibit():
         rendered
         == "Yo dawg, the URL is: http://www.google.com/?foo=https://another.com"
     )
+
+
+def test_none_as_base_gives_empty_url():
+    assert render("""{% spurl base=value %}""", {"value": None}) == ""
+
+
+@pytest.mark.parametrize(
+    ("argument", "expected"),
+    [
+        ("query", "http://example.com/x"),
+        ("add_query", "http://example.com/x?a=1"),
+        ("set_query", "http://example.com/x?a=1"),
+        ("toggle_query", "http://example.com/x?a=1"),
+        ("remove_query_param", "http://example.com/x?a=1"),
+        ("path_from", "http://example.com?a=1"),
+    ],
+)
+def test_none_means_empty_value(argument, expected):
+    template = f"""{{% spurl base="http://example.com/x?a=1" {argument}=value %}}"""
+
+    rendered = render(template, {"value": None})
+
+    assert rendered == expected
+
+
+@pytest.mark.parametrize("argument", ["scheme", "host", "port"])
+@pytest.mark.parametrize("value", ['""', "nothing", "missing"])
+def test_empty_scheme_host_and_port_leave_url_unchanged(argument, value):
+    template = f"""{{% spurl base="https://example.com:8000/x" {argument}={value} %}}"""
+
+    rendered = render(template, {"nothing": None})
+
+    assert rendered == "https://example.com:8000/x"
+
+
+@pytest.mark.parametrize("argument", ["scheme_from", "host_from"])
+def test_url_without_scheme_and_host_leaves_them_unchanged(argument):
+    template = f"""{{% spurl base="https://example.com:8000/x" {argument}="/y" %}}"""
+
+    rendered = render(template)
+
+    assert rendered == "https://example.com:8000/x"
+
+
+def test_invalid_port_raises():
+    with pytest.raises(ValueError, match="abc"):
+        render("""{% spurl base="https://example.com/" port="abc" %}""")
+
+
+def render_file(template_name, templates, dictionary=None):
+    """Render one of the templates given as a name to source mapping."""
+    engine = Engine(
+        builtins=["spurl.templatetags.spurl"],
+        loaders=[("django.template.loaders.locmem.Loader", templates)],
+    )
+    return engine.get_template(template_name).render(Context(dictionary))
+
+
+@pytest.mark.parametrize("included", ["shop/path.txt", "./path.txt"])
+def test_embedded_include(included):
+    templates = {
+        "shop/page.html": (
+            rf"""{{% spurl base="{{\% include '{included}' %\}}" add_query="a=1" %}}"""
+        ),
+        "shop/path.txt": "/items/{{ item }}",
+    }
+
+    rendered = render_file("shop/page.html", templates, {"item": 5})
+
+    assert rendered == "/items/5?a=1"
+
+
+def test_embedded_include_of_missing_template_raises():
+    templates = {
+        "page.html": r"""{% spurl base="{\% include 'missing.txt' %\}" %}""",
+    }
+
+    with pytest.raises(TemplateDoesNotExist, match=r"missing\.txt"):
+        render_file("page.html", templates)
 
 
 def test_auth_with_username_and_password():
@@ -579,7 +792,7 @@ def test_values_from_variables_are_not_rendered_as_templates(template):
 
 
 def test_remove_query_param_from_variable_is_not_rendered():
-    template = """{% spurl base="http://www.google.com/?a=1" remove_query_param=user_value %}"""
+    template = """{% spurl base="http://www.google.com/?a=1" remove_query_param=user_value %}"""  # noqa: E501
     data = {"user_value": "{{ name }}", "name": "a"}
 
     rendered = render(template, data)

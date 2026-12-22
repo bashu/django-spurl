@@ -1,5 +1,4 @@
 import re
-import warnings
 
 from django.conf import settings
 from django.template import Library
@@ -10,7 +9,7 @@ from django.template import TemplateSyntaxError
 from django.template.base import DebugLexer
 from django.template.base import Lexer
 from django.template.base import Parser
-from django.template.defaulttags import kwarg_re
+from django.template.base import kwarg_re
 from django.utils.encoding import smart_str
 from django.utils.html import escape
 
@@ -24,7 +23,11 @@ FALSE_RE = re.compile(r"^(false|off)$", flags=re.IGNORECASE)
 
 
 class SpurlWarning(FutureWarning):
-    """Warn about input that spurl ignores now and will reject in 0.7.0."""
+    """Warned about input that 0.6.11 accepted and 0.7.0 rejects.
+
+    Spurl no longer emits it. The class stays so that warning filters
+    naming it keep working.
+    """
 
 
 def convert_to_boolean(string_or_boolean):
@@ -35,19 +38,41 @@ def convert_to_boolean(string_or_boolean):
     return None
 
 
+def parse_boolean_argument(argument: str, value: object) -> bool:
+    """Return the boolean value of a tag argument.
+
+    Raise ValueError for anything but booleans and the strings "true", "on",
+    "false" and "off" in any case. A missing template variable arrives here
+    as an empty string, so it is rejected too.
+    """
+    is_valid = isinstance(value, bool) or (
+        isinstance(value, str) and bool(TRUE_RE.match(value) or FALSE_RE.match(value))
+    )
+
+    if not is_valid:
+        msg = (
+            f"Invalid spurl {argument} value: {value!r}. "
+            "Use True, False, 'true', 'on', 'false' or 'off'."
+        )
+        raise ValueError(msg)
+
+    return bool(convert_to_boolean(value))
+
+
 class SpurlURLBuilder:
-    def __init__(self, args, context, tags, filters):
+    def __init__(self, args, context, tags, filters, origin):
         self.args = args
         self.context = context
         self.tags = tags
         self.filters = filters
+        self.origin = origin
         self.autoescape = self.context.autoescape
         self.url = URLObject()
         self.render_embedded = False
 
     def build(self):
         for argument, value in self.args:
-            self.handle_argument(argument, value)
+            self.apply_argument(argument, value)
 
         self.set_sensible_defaults()
 
@@ -58,7 +83,7 @@ class SpurlURLBuilder:
 
         return url
 
-    def handle_argument(self, argument, value):
+    def apply_argument(self, argument, value):
         argument = smart_str(argument, "ascii")
         handler_name = f"handle_{argument}"
         handler = getattr(self, handler_name, None)
@@ -69,6 +94,12 @@ class SpurlURLBuilder:
             # user input and must never be rendered as templates (issue #37).
             self.render_embedded = isinstance(value.var, str) and not value.filters
             value = value.resolve(self.context)
+
+            # Django resolves a missing variable to an empty string. None, such
+            # as an unfilled model field, means the same.
+            if value is None:
+                value = ""
+
             handler(value)
 
     def handle_base(self, value):
@@ -80,26 +111,15 @@ class SpurlURLBuilder:
         self.url = self.url.with_auth(*auth.split(":", 1))
 
     def handle_secure(self, value):
-        is_valid = isinstance(value, bool) or (
-            isinstance(value, str) and bool(TRUE_RE.match(value) or FALSE_RE.match(value))
-        )
-
-        if not is_valid:
-            msg = (
-                f"Invalid spurl secure value {value!r} is treated as false. "
-                "Use True, False, 'true', 'on', 'false' or 'off'; "
-                "spurl 0.7.0 will raise an error."
-            )
-            warnings.warn(msg, SpurlWarning, stacklevel=2)
-
-        is_secure = convert_to_boolean(value)
-        scheme = "https" if is_secure else "http"
+        scheme = "https" if parse_boolean_argument("secure", value) else "http"
         self.url = self.url.with_scheme(scheme)
 
     def handle_query(self, value):
         query = self.prepare_value(value)
         if isinstance(query, dict):
-            query = QueryString().set_params(**query)
+            # Pass a plain copy: urlobject reads a positional QueryDict through
+            # items(), which drops all but the last value of each parameter.
+            query = QueryString().set_params({**query})
         self.url = self.url.with_query(QueryString(query))
 
     def handle_query_from(self, value):
@@ -109,22 +129,43 @@ class SpurlURLBuilder:
     def handle_add_query(self, value):
         query_to_add = self.prepare_value(value)
         if isinstance(query_to_add, str):
-            query_to_add = QueryString(query_to_add).dict
-        self.url = self.url.add_query_params(**query_to_add)
+            self.url = self.url.add_query_params(QueryString(query_to_add).list)
+        else:
+            # A plain copy keeps repeated QueryDict values, see handle_query.
+            self.url = self.url.add_query_params({**query_to_add})
 
     def handle_add_query_from(self, value):
         url = URLObject(value)
-        self.url = self.url.add_query_params(**url.query.dict)
+        self.url = self.url.add_query_params(url.query.list)
 
     def handle_set_query(self, value):
         query_to_set = self.prepare_value(value)
         if isinstance(query_to_set, str):
-            query_to_set = QueryString(query_to_set).dict
-        self.url = self.url.set_query_params(**query_to_set)
+            self.replace_query_params(QueryString(query_to_set))
+        else:
+            # A plain copy keeps repeated QueryDict values, see handle_query.
+            self.url = self.url.set_query_params({**query_to_set})
 
     def handle_set_query_from(self, value):
         url = URLObject(value)
-        self.url = self.url.set_query_params(**url.query.dict)
+        self.replace_query_params(url.query)
+
+    def replace_query_params(self, new_query: QueryString) -> None:
+        """Replace parameters of the current URL with those of the new query.
+
+        Repeated parameters are kept. set_query_params() cannot be used here:
+        it would leave only the last value of each parameter.
+        """
+        new_params = new_query.list
+
+        # Removing parameters re-encodes the whole query, so leave it alone
+        # when there is nothing to replace.
+        if not new_params:
+            return
+
+        names = [name for name, _ in new_params]
+        query = self.url.query.del_params(names).add_params(new_params)
+        self.url = self.url.with_query(query)
 
     def handle_remove_query_param(self, value):
         query_to_remove = self.prepare_value(value)
@@ -154,19 +195,24 @@ class SpurlURLBuilder:
                 self.url = self.url.set_query_param(key, first)
 
     def handle_scheme(self, value):
-        self.url = self.url.with_scheme(value)
+        # Without a scheme the URL would fall back to http, even from https.
+        if value:
+            self.url = self.url.with_scheme(value)
 
     def handle_scheme_from(self, value):
         url = URLObject(value)
-        self.url = self.url.with_scheme(url.scheme)
+        if url.scheme:
+            self.url = self.url.with_scheme(url.scheme)
 
     def handle_host(self, value):
         host = self.prepare_value(value)
-        self.url = self.url.with_hostname(host)
+        if host:
+            self.url = self.url.with_hostname(host)
 
     def handle_host_from(self, value):
         url = URLObject(value)
-        self.url = self.url.with_hostname(url.hostname)
+        if url.hostname:
+            self.url = self.url.with_hostname(url.hostname)
 
     def handle_path(self, value):
         path = self.prepare_value(value)
@@ -196,14 +242,15 @@ class SpurlURLBuilder:
         self.url = self.url.with_fragment(url.fragment)
 
     def handle_port(self, value):
-        self.url = self.url.with_port(int(value))
+        if value != "":
+            self.url = self.url.with_port(int(value))
 
     def handle_port_from(self, value):
         url = URLObject(value)
         self.url = self.url.with_port(url.port)
 
     def handle_autoescape(self, value):
-        self.autoescape = convert_to_boolean(value)
+        self.autoescape = parse_boolean_argument("autoescape", value)
 
     def set_sensible_defaults(self):
         if self.url.hostname and not self.url.scheme:
@@ -227,12 +274,9 @@ class SpurlURLBuilder:
         """Re-implementation of django.template.base.compile_string
         that takes into account the tags and filter of the parser
         that rendered the parent template"""
-        if template_debug is True:
-            lexer_class, parser_class = DebugLexer, Parser
-        else:
-            lexer_class, parser_class = Lexer, Parser
+        lexer_class = DebugLexer if template_debug is True else Lexer
         lexer = lexer_class(template_string)
-        parser = parser_class(lexer.tokenize())
+        parser = Parser(lexer.tokenize(), origin=origin)
 
         # Attach the tags and filters from the parent parser
         parser.tags = self.tags
@@ -252,7 +296,14 @@ class SpurlURLBuilder:
             "TEMPLATE_DEBUG",
             template.engine.debug if hasattr(template, "engine") else False,
         )
-        origin = Origin(template_string) if template_debug is True else None
+        # Relative paths in embedded tags resolve against the parent template.
+        # The name differs from the parent's, otherwise Django would report
+        # positions inside this string as positions in the parent template.
+        origin = Origin(
+            template_string,
+            template_name=self.origin.template_name,
+            loader=self.origin.loader,
+        )
 
         template.nodelist = self.compile_string(
             template_string,
@@ -273,7 +324,13 @@ class SpurlNode(Node):
         self.filters = filters
 
     def render(self, context):
-        builder = SpurlURLBuilder(self.args, context, self.tags, self.filters)
+        builder = SpurlURLBuilder(
+            self.args,
+            context,
+            self.tags,
+            self.filters,
+            self.origin,
+        )
         url = builder.build()
 
         if self.asvar:
@@ -298,17 +355,15 @@ def spurl(parser, token):
         bits = bits[:-2]
 
     for bit in bits:
-        name, value = kwarg_re.match(bit).groups()
-        if not (name and value):
+        match = kwarg_re.match(bit)
+        if match is None or not all(match.groups()):
             msg = "Malformed arguments to spurl tag"
             raise TemplateSyntaxError(msg)
 
+        name, value = match.groups()
         if not hasattr(SpurlURLBuilder, f"handle_{name}"):
-            msg = (
-                f"Unknown spurl argument {name!r} is ignored; "
-                "spurl 0.7.0 will raise TemplateSyntaxError."
-            )
-            warnings.warn(msg, SpurlWarning, stacklevel=2)
+            msg = f"Unknown spurl argument: {name!r}"
+            raise TemplateSyntaxError(msg)
 
         args.append((name, parser.compile_filter(value)))
     return SpurlNode(args, parser.tags, parser.filters, asvar)
