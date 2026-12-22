@@ -1,6 +1,8 @@
 from django.http import QueryDict
 from django.template import Context
+from django.template import Engine
 from django.template import Template
+from django.template import TemplateDoesNotExist
 from django.template import TemplateSyntaxError
 
 import pytest
@@ -113,11 +115,12 @@ def test_valid_secure_value(value, expected):
     assert render(template, {"flag": True}) == expected
 
 
-def test_unknown_argument_raises_at_compile_time():
-    template = """{% spurl base="http://example.com/" add_qurey="a=1" %}"""
+@pytest.mark.parametrize("argument", ["add_qurey", "argument"])
+def test_unknown_argument_raises_at_compile_time(argument):
+    template = f"""{{% spurl base="http://example.com/" {argument}="a=1" %}}"""
     with pytest.raises(
         TemplateSyntaxError,
-        match="Unknown spurl argument: 'add_qurey'",
+        match=f"Unknown spurl argument: '{argument}'",
     ):
         Template(template)
 
@@ -667,6 +670,38 @@ def test_xzibit():
         rendered
         == "Yo dawg, the URL is: http://www.google.com/?foo=https://another.com"
     )
+
+
+def render_file(template_name, templates, dictionary=None):
+    """Render one of the templates given as a name to source mapping."""
+    engine = Engine(
+        builtins=["spurl.templatetags.spurl"],
+        loaders=[("django.template.loaders.locmem.Loader", templates)],
+    )
+    return engine.get_template(template_name).render(Context(dictionary))
+
+
+@pytest.mark.parametrize("included", ["shop/path.txt", "./path.txt"])
+def test_embedded_include(included):
+    templates = {
+        "shop/page.html": (
+            rf"""{{% spurl base="{{\% include '{included}' %\}}" add_query="a=1" %}}"""
+        ),
+        "shop/path.txt": "/items/{{ item }}",
+    }
+
+    rendered = render_file("shop/page.html", templates, {"item": 5})
+
+    assert rendered == "/items/5?a=1"
+
+
+def test_embedded_include_of_missing_template_raises():
+    templates = {
+        "page.html": r"""{% spurl base="{\% include 'missing.txt' %\}" %}""",
+    }
+
+    with pytest.raises(TemplateDoesNotExist, match=r"missing\.txt"):
+        render_file("page.html", templates)
 
 
 def test_auth_with_username_and_password():

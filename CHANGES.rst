@@ -30,6 +30,10 @@ Changes
   work too.
 * Require ``urlobject`` 2.4.3 or later. With 2.4.0 – 2.4.2,
   ``remove_query_param="name=value"`` raised ``AttributeError``.
+* Fix ``AttributeError`` when a string argument contains an embedded
+  ``{\% include %\}`` tag. Relative paths work too.
+* An argument named ``argument`` raises ``TemplateSyntaxError`` like any other
+  unknown argument. Before, it raised ``TypeError`` when the page was rendered.
 
 0.6.11 (2026-11-30)
 ~~~~~~~~~~~~~~~~~~~

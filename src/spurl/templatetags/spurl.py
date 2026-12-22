@@ -60,18 +60,19 @@ def parse_boolean_argument(argument: str, value: object) -> bool:
 
 
 class SpurlURLBuilder:
-    def __init__(self, args, context, tags, filters):
+    def __init__(self, args, context, tags, filters, origin):
         self.args = args
         self.context = context
         self.tags = tags
         self.filters = filters
+        self.origin = origin
         self.autoescape = self.context.autoescape
         self.url = URLObject()
         self.render_embedded = False
 
     def build(self):
         for argument, value in self.args:
-            self.handle_argument(argument, value)
+            self.apply_argument(argument, value)
 
         self.set_sensible_defaults()
 
@@ -82,7 +83,7 @@ class SpurlURLBuilder:
 
         return url
 
-    def handle_argument(self, argument, value):
+    def apply_argument(self, argument, value):
         argument = smart_str(argument, "ascii")
         handler_name = f"handle_{argument}"
         handler = getattr(self, handler_name, None)
@@ -266,7 +267,7 @@ class SpurlURLBuilder:
         else:
             lexer_class, parser_class = Lexer, Parser
         lexer = lexer_class(template_string)
-        parser = parser_class(lexer.tokenize())
+        parser = parser_class(lexer.tokenize(), origin=origin)
 
         # Attach the tags and filters from the parent parser
         parser.tags = self.tags
@@ -286,7 +287,14 @@ class SpurlURLBuilder:
             "TEMPLATE_DEBUG",
             template.engine.debug if hasattr(template, "engine") else False,
         )
-        origin = Origin(template_string) if template_debug is True else None
+        # Relative paths in embedded tags resolve against the parent template.
+        # The name differs from the parent's, otherwise Django would report
+        # positions inside this string as positions in the parent template.
+        origin = Origin(
+            template_string,
+            template_name=self.origin.template_name,
+            loader=self.origin.loader,
+        )
 
         template.nodelist = self.compile_string(
             template_string,
@@ -307,7 +315,13 @@ class SpurlNode(Node):
         self.filters = filters
 
     def render(self, context):
-        builder = SpurlURLBuilder(self.args, context, self.tags, self.filters)
+        builder = SpurlURLBuilder(
+            self.args,
+            context,
+            self.tags,
+            self.filters,
+            self.origin,
+        )
         url = builder.build()
 
         if self.asvar:
