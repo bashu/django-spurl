@@ -28,6 +28,8 @@ Changes
   A visitor could trigger it by adding ``?self=1`` to the address of a page
   that passes the request URL to the tag. Dictionaries with integer keys now
   work too.
+* Require ``urlobject`` 2.4.3 or later. With 2.4.0 – 2.4.2,
+  ``remove_query_param="name=value"`` raised ``AttributeError``.
 
 0.6.11 (2026-11-30)
 ~~~~~~~~~~~~~~~~~~~
