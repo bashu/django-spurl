@@ -17,6 +17,10 @@ Changes
   silently turned HTML escaping off. If the URL contained user input, this
   allowed cross-site scripting (XSS). To turn escaping off on purpose, pass
   ``False`` or ``"False"``.
+* **Breaking:** ``add_query``, ``add_query_from``, ``set_query`` and
+  ``set_query_from`` keep repeated parameters from strings and URLs, in their
+  original order. Before, only the last value was kept: ``add_query="a=2&a=3"``
+  added just ``a=3``. To get a single value, pass the parameter once.
 * ``SpurlWarning`` is no longer emitted. The class is kept, so warning
   filters that name it keep working.
 * Fix ``TypeError`` in ``query``, ``add_query``, ``add_query_from``,

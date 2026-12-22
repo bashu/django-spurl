@@ -334,6 +334,17 @@ Like the ``query`` argument above, the values passed to ``add_query``
 can also be dictionaries, and they can contain Django template
 variables.
 
+Repeated parameters are all added, in their original order:
+
+.. code:: html+django
+
+    {% spurl base="http://example.com/?a=1" add_query="a=2&a=3" %}
+
+This will return ``http://example.com/?a=1&a=2&a=3``
+
+If the base URL may already have the same parameters, use ``set_query``
+or ``set_query_from`` instead, so that they are replaced and not repeated.
+
 See also: ``add_query_from``, below.
 
 set\_query
@@ -341,7 +352,13 @@ set\_query
 
 Appends a set of parameters to an existing query, overwriting existing
 parameters with the same name. Otherwise uses the exact same syntax as
-``add_query``.
+``add_query``. Repeated parameters are kept here too:
+
+.. code:: html+django
+
+    {% spurl base="http://example.com/?a=1" set_query="a=2&a=3" %}
+
+This will return ``http://example.com/?a=2&a=3``
 
 See also: ``set_query_from``, below.
 

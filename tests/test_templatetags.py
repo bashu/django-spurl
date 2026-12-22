@@ -357,6 +357,57 @@ def test_repeated_request_parameters_are_preserved(argument, expected):
     assert rendered == expected
 
 
+@pytest.mark.parametrize(
+    ("argument", "value", "expected"),
+    [
+        ("add_query", "a=2&b=3&a=4", "/x?a=1&c=0&a=2&b=3&a=4"),
+        ("add_query_from", "/y?a=2&b=3&a=4", "/x?a=1&c=0&a=2&b=3&a=4"),
+        ("set_query", "a=2&b=3&a=4", "/x?c=0&a=2&b=3&a=4"),
+        ("set_query_from", "/y?a=2&b=3&a=4", "/x?c=0&a=2&b=3&a=4"),
+    ],
+)
+def test_repeated_parameters_are_preserved(argument, value, expected):
+    template = f"""{{% spurl base="/x?a=1&c=0" {argument}=value %}}"""
+
+    rendered = render(template, {"value": value})
+
+    assert rendered == expected
+
+
+@pytest.mark.parametrize(
+    ("argument", "value"),
+    [
+        ("add_query", "flag"),
+        ("add_query_from", "/y?flag"),
+        ("set_query", "flag"),
+        ("set_query_from", "/y?flag"),
+    ],
+)
+def test_parameter_without_value_is_accepted(argument, value):
+    template = f"""{{% spurl base="/x?a=0" {argument}=value %}}"""
+
+    rendered = render(template, {"value": value})
+
+    assert rendered == "/x?a=0&flag"
+
+
+@pytest.mark.parametrize(
+    ("argument", "value"),
+    [
+        ("add_query", ""),
+        ("add_query_from", "/y"),
+        ("set_query", ""),
+        ("set_query_from", "/y"),
+    ],
+)
+def test_empty_input_leaves_query_unchanged(argument, value):
+    template = f"""{{% spurl base="/x?a=1;b=x/y" {argument}=value %}}"""
+
+    rendered = render(template, {"value": value})
+
+    assert rendered == "/x?a=1;b=x/y"
+
+
 def test_none_values_are_removed_when_adding_query():
     template = """{% spurl base="http://www.google.com/?foo=bar" add_query="bar={{ nonevar|default_if_none:'' }}" %}"""  # noqa: E501
     data = {"nonevar": None}

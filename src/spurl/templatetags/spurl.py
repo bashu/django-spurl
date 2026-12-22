@@ -122,24 +122,43 @@ class SpurlURLBuilder:
     def handle_add_query(self, value):
         query_to_add = self.prepare_value(value)
         if isinstance(query_to_add, str):
-            query_to_add = QueryString(query_to_add).dict
-        # A plain copy keeps repeated QueryDict values, see handle_query.
-        self.url = self.url.add_query_params({**query_to_add})
+            self.url = self.url.add_query_params(QueryString(query_to_add).list)
+        else:
+            # A plain copy keeps repeated QueryDict values, see handle_query.
+            self.url = self.url.add_query_params({**query_to_add})
 
     def handle_add_query_from(self, value):
         url = URLObject(value)
-        self.url = self.url.add_query_params(url.query.dict)
+        self.url = self.url.add_query_params(url.query.list)
 
     def handle_set_query(self, value):
         query_to_set = self.prepare_value(value)
         if isinstance(query_to_set, str):
-            query_to_set = QueryString(query_to_set).dict
-        # A plain copy keeps repeated QueryDict values, see handle_query.
-        self.url = self.url.set_query_params({**query_to_set})
+            self.replace_query_params(QueryString(query_to_set))
+        else:
+            # A plain copy keeps repeated QueryDict values, see handle_query.
+            self.url = self.url.set_query_params({**query_to_set})
 
     def handle_set_query_from(self, value):
         url = URLObject(value)
-        self.url = self.url.set_query_params(url.query.dict)
+        self.replace_query_params(url.query)
+
+    def replace_query_params(self, new_query: QueryString) -> None:
+        """Replace parameters of the current URL with those of the new query.
+
+        Repeated parameters are kept. set_query_params() cannot be used here:
+        it would leave only the last value of each parameter.
+        """
+        new_params = new_query.list
+
+        # Removing parameters re-encodes the whole query, so leave it alone
+        # when there is nothing to replace.
+        if not new_params:
+            return
+
+        names = [name for name, _ in new_params]
+        query = self.url.query.del_params(names).add_params(new_params)
+        self.url = self.url.with_query(query)
 
     def handle_remove_query_param(self, value):
         query_to_remove = self.prepare_value(value)
