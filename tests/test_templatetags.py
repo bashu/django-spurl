@@ -93,6 +93,7 @@ def test_make_insecure_with_variable():
         ("""{% spurl base="https://www.google.com" secure="1" %}""", {}),
         ("""{% spurl base="https://www.google.com" secure=flag %}""", {"flag": 1}),
         ("""{% spurl base="https://www.google.com" secure=missing %}""", {}),
+        ("""{% spurl base="https://www.google.com" secure=flag %}""", {"flag": None}),
     ],
 )
 def test_invalid_secure_value_raises(template, data):
@@ -670,6 +671,53 @@ def test_xzibit():
         rendered
         == "Yo dawg, the URL is: http://www.google.com/?foo=https://another.com"
     )
+
+
+def test_none_as_base_gives_empty_url():
+    assert render("""{% spurl base=value %}""", {"value": None}) == ""
+
+
+@pytest.mark.parametrize(
+    ("argument", "expected"),
+    [
+        ("query", "http://example.com/x"),
+        ("add_query", "http://example.com/x?a=1"),
+        ("set_query", "http://example.com/x?a=1"),
+        ("toggle_query", "http://example.com/x?a=1"),
+        ("remove_query_param", "http://example.com/x?a=1"),
+        ("path_from", "http://example.com?a=1"),
+    ],
+)
+def test_none_means_empty_value(argument, expected):
+    template = f"""{{% spurl base="http://example.com/x?a=1" {argument}=value %}}"""
+
+    rendered = render(template, {"value": None})
+
+    assert rendered == expected
+
+
+@pytest.mark.parametrize("argument", ["scheme", "host", "port"])
+@pytest.mark.parametrize("value", ['""', "nothing", "missing"])
+def test_empty_scheme_host_and_port_leave_url_unchanged(argument, value):
+    template = f"""{{% spurl base="https://example.com:8000/x" {argument}={value} %}}"""
+
+    rendered = render(template, {"nothing": None})
+
+    assert rendered == "https://example.com:8000/x"
+
+
+@pytest.mark.parametrize("argument", ["scheme_from", "host_from"])
+def test_url_without_scheme_and_host_leaves_them_unchanged(argument):
+    template = f"""{{% spurl base="https://example.com:8000/x" {argument}="/y" %}}"""
+
+    rendered = render(template)
+
+    assert rendered == "https://example.com:8000/x"
+
+
+def test_invalid_port_raises():
+    with pytest.raises(ValueError, match="abc"):
+        render("""{% spurl base="https://example.com/" port="abc" %}""")
 
 
 def render_file(template_name, templates, dictionary=None):

@@ -174,6 +174,12 @@ yet, put ``host`` before ``port`` and ``auth``:
 
 This will return ``http://example.com:8080/some/path/``
 
+A missing variable and ``None`` both mean an empty value. An empty
+``scheme``, ``host`` or ``port`` leaves that part of the URL as it is, and
+an empty ``add_query`` or ``set_query`` changes nothing. An empty
+``query``, ``path`` or ``fragment`` clears that part. Only ``secure`` and
+``autoescape`` don't accept empty values and raise ``ValueError``.
+
 base
 ^^^^
 

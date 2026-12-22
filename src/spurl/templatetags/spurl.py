@@ -94,6 +94,12 @@ class SpurlURLBuilder:
             # user input and must never be rendered as templates (issue #37).
             self.render_embedded = isinstance(value.var, str) and not value.filters
             value = value.resolve(self.context)
+
+            # Django resolves a missing variable to an empty string. None, such
+            # as an unfilled model field, means the same.
+            if value is None:
+                value = ""
+
             handler(value)
 
     def handle_base(self, value):
@@ -189,19 +195,24 @@ class SpurlURLBuilder:
                 self.url = self.url.set_query_param(key, first)
 
     def handle_scheme(self, value):
-        self.url = self.url.with_scheme(value)
+        # Without a scheme the URL would fall back to http, even from https.
+        if value:
+            self.url = self.url.with_scheme(value)
 
     def handle_scheme_from(self, value):
         url = URLObject(value)
-        self.url = self.url.with_scheme(url.scheme)
+        if url.scheme:
+            self.url = self.url.with_scheme(url.scheme)
 
     def handle_host(self, value):
         host = self.prepare_value(value)
-        self.url = self.url.with_hostname(host)
+        if host:
+            self.url = self.url.with_hostname(host)
 
     def handle_host_from(self, value):
         url = URLObject(value)
-        self.url = self.url.with_hostname(url.hostname)
+        if url.hostname:
+            self.url = self.url.with_hostname(url.hostname)
 
     def handle_path(self, value):
         path = self.prepare_value(value)
@@ -231,7 +242,8 @@ class SpurlURLBuilder:
         self.url = self.url.with_fragment(url.fragment)
 
     def handle_port(self, value):
-        self.url = self.url.with_port(int(value))
+        if value != "":
+            self.url = self.url.with_port(int(value))
 
     def handle_port_from(self, value):
         url = URLObject(value)

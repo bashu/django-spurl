@@ -21,6 +21,15 @@ Changes
   ``set_query_from`` keep repeated parameters from strings and URLs, in their
   original order. Before, only the last value was kept: ``add_query="a=2&a=3"``
   added just ``a=3``. To get a single value, pass the parameter once.
+* **Breaking:** ``None`` means an empty value in every argument except
+  ``secure`` and ``autoescape``, which raise ``ValueError``. Before, ``base``,
+  ``query``, ``path_from`` and ``add_path_from`` put the word ``None`` into the
+  URL, and many other arguments raised ``TypeError`` or ``AttributeError``.
+* **Breaking:** an empty ``scheme``, ``host`` or ``port`` leaves that part of the
+  URL as it is, and so do ``scheme_from`` and ``host_from`` if the other URL has
+  no scheme or host. Before, an empty scheme silently turned ``https`` into
+  ``http``, and an empty host could give a broken URL. To switch to ``http`` on
+  purpose, use ``scheme="http"`` or ``secure="False"``.
 * ``SpurlWarning`` is no longer emitted. The class is kept, so warning
   filters that name it keep working.
 * Fix ``TypeError`` in ``query``, ``add_query``, ``add_query_from``,
