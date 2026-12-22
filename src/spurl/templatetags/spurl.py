@@ -9,7 +9,7 @@ from django.template import TemplateSyntaxError
 from django.template.base import DebugLexer
 from django.template.base import Lexer
 from django.template.base import Parser
-from django.template.defaulttags import kwarg_re
+from django.template.base import kwarg_re
 from django.utils.encoding import smart_str
 from django.utils.html import escape
 
@@ -274,12 +274,9 @@ class SpurlURLBuilder:
         """Re-implementation of django.template.base.compile_string
         that takes into account the tags and filter of the parser
         that rendered the parent template"""
-        if template_debug is True:
-            lexer_class, parser_class = DebugLexer, Parser
-        else:
-            lexer_class, parser_class = Lexer, Parser
+        lexer_class = DebugLexer if template_debug is True else Lexer
         lexer = lexer_class(template_string)
-        parser = parser_class(lexer.tokenize(), origin=origin)
+        parser = Parser(lexer.tokenize(), origin=origin)
 
         # Attach the tags and filters from the parent parser
         parser.tags = self.tags
@@ -358,11 +355,12 @@ def spurl(parser, token):
         bits = bits[:-2]
 
     for bit in bits:
-        name, value = kwarg_re.match(bit).groups()
-        if not (name and value):
+        match = kwarg_re.match(bit)
+        if match is None or not all(match.groups()):
             msg = "Malformed arguments to spurl tag"
             raise TemplateSyntaxError(msg)
 
+        name, value = match.groups()
         if not hasattr(SpurlURLBuilder, f"handle_{name}"):
             msg = f"Unknown spurl argument: {name!r}"
             raise TemplateSyntaxError(msg)
