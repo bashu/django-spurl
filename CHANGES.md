@@ -1,5 +1,10 @@
 ## Changes
 
+### 0.8.0 (2026-12-31)
+
+* **Breaking, security:** require `urlobject>=3.1.0`. Invalid `host`,
+  `scheme`, `port` or `path` raises `ValueError`, including `host` with a port.
+
 ### 0.7.1 (2026-12-22)
 
 * Convert the README and the changelog to Markdown. PyPI has temporarily
