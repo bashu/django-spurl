@@ -188,8 +188,8 @@ This will return `ftp://example.com`
 > `scheme` (and `secure`, below) only makes sense for URLs that have
 > a host. If the URL has no host, for example `base="/foo/bar"`, you
 > will get `https:///foo/bar`, which browsers don't treat as a link to
-> your site. Supply the host as well, for example
-> `{% spurl base="/foo/bar" scheme="https" host=request.get_host %}`.
+> your site. Start from the current page's URL instead, for example
+> `{% spurl base=request.build_absolute_uri path="/foo/bar" query="" scheme="https" %}`.
 
 See also: `scheme_from`, below.
 

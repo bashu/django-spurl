@@ -759,7 +759,8 @@ def test_auth_with_username_and_password():
     assert rendered == "https://user:pass@www.google.com"
 
 
-INJECTED = "x{{ secret }}{% for item in items %}{{ item }}{% endfor %}"
+# No spaces: urlobject 3.1 rejects them in a host.
+INJECTED = "x{{secret}}{{items.0}}"
 
 
 @pytest.mark.parametrize(

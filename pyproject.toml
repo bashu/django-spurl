@@ -37,7 +37,7 @@ classifiers = [
 dynamic = [ "readme" ]
 dependencies = [
   "django>=5.2",
-  "urlobject>=2.4.3",
+  "urlobject>=3.1.0",
 ]
 urls.download = "https://github.com/bashu/django-spurl/zipball/master"
 urls.homepage = "https://github.com/bashu/django-spurl/"
