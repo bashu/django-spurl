@@ -1,36 +1,57 @@
 # Super URLs for Django
 
-```text
-          .=.,
-         ;c =\
-       __|  _/
-     .'-'-._/-'-._
-    /..   ____    \
-   /  {% spurl %}  \
-  (  / \--\_>/-/'._ )
-   \-;_/\__;__/ _/ _/
-    '._}|==o==\{_\/
-     /  /-._.--\  \_
-    // /   /|   \ \ \
-   / | |   | \;  |  \ \
-  / /  | :/   \: \   \_\
- /  |  /.'|   /: |    \ \
- |  |  |--| . |--|     \_\
- / _/   \ | : | /___--._) \
-|_(---'-| >-'-| |       '-'
-       /_/     \_\
-```
-
 [![PyPI version](https://badge.fury.io/py/django-spurl.svg)](https://badge.fury.io/py/django-spurl)
 [![Supported Python versions](https://img.shields.io/pypi/pyversions/django-spurl.svg)](https://pypi.python.org/pypi/django-spurl/)
 [![Supported Django versions](https://img.shields.io/pypi/djversions/django-spurl.svg)](https://pypi.python.org/pypi/django-spurl/)
 [![Tests](https://github.com/bashu/django-spurl/actions/workflows/test.yml/badge.svg)](https://github.com/bashu/django-spurl/actions/workflows/test.yml)
 
-**Spurl** is a Django template library for manipulating URLs. It's built
-on top of Zachary Voase's excellent
+**Spurl** is a template tag for changing any part of a URL: query, path,
+host, scheme or fragment. It works with external URLs too, not only with the
+current page.
+
+```html+django
+{% load spurl %}
+
+{# url = "https://example.com/?page=2" #}
+{% spurl base=url add_query="ref=mysite" %}
+{# https://example.com/?page=2&ref=mysite #}
+
+{# url = "http://example.com/img/1.png" #}
+{% spurl base=url host="cdn.example.com" scheme="https" %}
+{# https://cdn.example.com/img/1.png #}
+
+{# current page is /list/?page=2&sort=asc #}
+{% spurl base=request.get_full_path toggle_query="sort=asc,desc" %}
+{# /list/?page=2&sort=desc #}
+```
+
+In HTML `&` is escaped as `&amp;`, same as Django does.
+
+### Do I need it if Django has `{% querystring %}`?
+
+If you only need to change the query of the current page (pagination, filters),
+use the built-in tag, it is enough:
+
+```html+django
+{% querystring page=3 %}
+```
+
+Spurl is for the other cases:
+
+| | `{% querystring %}` | `{% spurl %}` |
+|---|---|---|
+| Set or remove query parameters | yes | yes |
+| Change a URL from a variable or database | no | yes |
+| Change host, path, scheme, port, fragment | no | yes |
+| Toggle a value (`asc` / `desc`) | no | yes |
+| Copy a part from another URL | no | yes |
+| Extra dependency | no | yes |
+
+Spurl is built on top of Zachary Voase's excellent
 [urlobject](https://github.com/zacharyvoase/urlobject/).
 
-Maintained by [Basil Shubin](https://github.com/bashu/) (who is available for freelance/contract work), and some great
+Maintained by [Basil Shubin](https://github.com/bashu/) (who is available for
+freelance/contract work), and some great
 [contributors](https://github.com/bashu/django-spurl/contributors).
 
 ## Installation
@@ -646,7 +667,3 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to http://unlicense.org/
-
-## Artwork credit
-
-Superman ASCII art comes from http://ascii.co.uk/art/superman

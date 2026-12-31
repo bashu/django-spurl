@@ -5,7 +5,7 @@ requires = [ "hatch-fancy-pypi-readme>=24.1", "hatchling>=1.27" ]
 [project]
 name = "django-spurl"
 version = "0.8.0"
-description = "A Django template library for manipulating URLs."
+description = "Django template library for changing any part of a URL: query, path, host, scheme or fragment"
 license = "Unlicense"
 license-files = [ "UNLICENSE" ]
 maintainers = [ { name = "Basil Shubin", email = "basil.shubin@gmail.com" } ]
